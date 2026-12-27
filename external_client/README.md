@@ -122,6 +122,10 @@ uv run python external_client/client.py ingest-file sample_docs/company_handbook
 uv run python external_client/client.py delete <doc_id>
 ```
 
+**Example output of `resources`:**
+
+![MCP Server Resources List](../docs/images/mcp_resources_list.png)
+
 ### Way 2: Use the Remote Chat Web UI (`remote_adk_agent`)
 
 This starts a **separate** Google ADK chat interface that talks to your MCP server over HTTP (using your token) instead of launching a private background copy:

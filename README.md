@@ -39,7 +39,13 @@ flowchart LR
   - Resources: `rag://stats`, `rag://documents`, and `rag://documents/{doc_id}` (wired into both ADK agents via `use_mcp_resources=True`)
 - **Plug-and-play `mcp.json`** at the repo root for both `stdio` and Bearer-authenticated HTTP MCP clients (`${MCP_AUTH_TOKEN}`, no hardcoded secrets).
 
-### MCP Resources in Action (Google ADK Web UI)
+### MCP Resources in Action
+
+**Available MCP Server Resources & Templates (`external_client/client.py resources`):**
+
+![MCP Server Resources List](docs/images/mcp_resources_list.png)
+
+**Google ADK Web UI loading MCP resources:**
 
 ![MCP Resources in Google ADK Web UI](docs/images/mcp_resources_adk_ui.png)
 - **Supported document types:** `.md`, `.markdown`, `.txt`, `.py`, `.json`, `.csv`, and `.pdf` (via `pypdf`).

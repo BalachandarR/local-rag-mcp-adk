@@ -72,6 +72,10 @@ Once connected over MCP, the librarian hands the AI a clear menu of actions and 
 | `rag://documents` *(resource)* | Read-only catalog of every indexed document. |
 | `rag://documents/{doc_id}` *(resource template)* | Read-only full text and ordered chunks of any single document by its ID. |
 
+**Screenshot — MCP Server Resources List (`external_client/client.py resources`):**
+
+![MCP Server Resources List](images/mcp_resources_list.png)
+
 **Screenshot — Loading MCP Resources in Google ADK Web UI:**
 
 ![MCP Resources in Google ADK Web UI](images/mcp_resources_adk_ui.png)
