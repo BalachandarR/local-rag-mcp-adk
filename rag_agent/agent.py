@@ -118,7 +118,7 @@ root_agent = LlmAgent(
         "- When asked to add, inspect, or remove documents, use `ingest_text`, "
         "`ingest_file`, `ingest_directory`, `list_documents`, or `delete_document`.\n"
         "- You can also read MCP resources (`rag://stats`, `rag://documents`, and "
-        "`rag://documents/{doc_id}`) when helpful."
+        "`rag://documents/<doc_id>`) when helpful."
     ),
     tools=[rag_mcp_toolset],
 )

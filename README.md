@@ -38,6 +38,10 @@ flowchart LR
   - `delete_document(doc_id)`
   - Resources: `rag://stats`, `rag://documents`, and `rag://documents/{doc_id}` (wired into both ADK agents via `use_mcp_resources=True`)
 - **Plug-and-play `mcp.json`** at the repo root for both `stdio` and Bearer-authenticated HTTP MCP clients (`${MCP_AUTH_TOKEN}`, no hardcoded secrets).
+
+### MCP Resources in Action (Google ADK Web UI)
+
+![MCP Resources in Google ADK Web UI](docs/images/mcp_resources_adk_ui.png)
 - **Supported document types:** `.md`, `.markdown`, `.txt`, `.py`, `.json`, `.csv`, and `.pdf` (via `pypdf`).
 - **Heading- and paragraph-aware chunking** with configurable size/overlap and idempotent re-ingestion.
 

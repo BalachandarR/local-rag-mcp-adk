@@ -132,6 +132,10 @@ uv run adk web external_client --port 8086
 
 Open **http://127.0.0.1:8086** and select **`remote_adk_agent`** in the top-left dropdown.
 
+### Example: MCP Resources Loaded in Google ADK Web UI
+
+![MCP Resources in Google ADK Web UI](../docs/images/mcp_resources_adk_ui.png)
+
 ### Way 3: Connect from Another Device (Same Wi-Fi or Public Internet)
 
 **A. Same Wi-Fi / Office Network (LAN)**

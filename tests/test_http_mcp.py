@@ -84,6 +84,7 @@ def test_remote_adk_agent_uses_streamable_http() -> None:
     assert isinstance(toolset._connection_params, StreamableHTTPConnectionParams)
     assert toolset._connection_params.url.endswith("/mcp")
     assert toolset._use_mcp_resources is True
+    assert "{" not in root_agent.instruction
 
 
 def test_local_adk_agent_enables_mcp_resources() -> None:
@@ -92,6 +93,7 @@ def test_local_adk_agent_enables_mcp_resources() -> None:
     assert root_agent.name == "local_rag_agent"
     assert len(root_agent.tools) == 1
     assert root_agent.tools[0]._use_mcp_resources is True
+    assert "{" not in root_agent.instruction
 
 
 def test_mcp_json_config_valid_and_no_hardcoded_secret() -> None:

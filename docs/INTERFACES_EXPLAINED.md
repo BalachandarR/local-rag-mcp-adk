@@ -72,6 +72,10 @@ Once connected over MCP, the librarian hands the AI a clear menu of actions and 
 | `rag://documents` *(resource)* | Read-only catalog of every indexed document. |
 | `rag://documents/{doc_id}` *(resource template)* | Read-only full text and ordered chunks of any single document by its ID. |
 
+**Screenshot — Loading MCP Resources in Google ADK Web UI:**
+
+![MCP Resources in Google ADK Web UI](images/mcp_resources_adk_ui.png)
+
 ### 5. The Librarian ↔ The Filing Cabinet (`LocalRAGStore` → ChromaDB + ONNX)
 - **What it is:** The internal Python connection that actually saves and searches your documents on your Mac.
 - **How it works without paid APIs:**
