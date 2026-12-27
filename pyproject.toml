@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-rag-adk"
+version = "0.1.0"
+description = "100% zero-cost, fully local MCP + RAG system powered by Google ADK, FastMCP, ChromaDB, and ONNX embeddings"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk",
+    "litellm",
+    "mcp",
+    "chromadb",
+    "onnxruntime",
+    "pypdf",
+    "python-dotenv",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["rag_mcp_server", "rag_agent"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

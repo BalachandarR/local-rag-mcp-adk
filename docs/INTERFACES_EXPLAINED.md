@@ -1,0 +1,105 @@
+# Interfaces Explained Simply
+
+This guide explains every **connection point** (interface) in this project in plain English, plus two real step-by-step examples so you can follow a message from start to finish.
+
+---
+
+## What Is an "Interface"?
+
+Think of an interface like a **wall outlet or a universal plug**: it's a clear agreement between two parts so they can work together smoothly — and so you can swap one part out later (like changing the AI brain) without rewriting everything else.
+
+---
+
+## Simple Visual Map
+
+```mermaid
+flowchart LR
+    You["You (Browser Chat)"] -->|"1. Chat UI"| ADK["Your Assistant (Google ADK)"]
+    ADK -->|"2. AI Brain Plug"| Brain["OpenRouter Free Tier (or Ollama / Gemini)"]
+    ADK -->|"3. Walkie-Talkie Plug (MCP)"| Server["The Librarian (MCP Server)"]
+    Server -->|"4. Menu of 6 Tools + Status"| Store["Filing Cabinet Manager (LocalRAGStore)"]
+    Store -->|"5. Local Search Engine"| DB["ChromaDB + Local ONNX"]
+    Files["Your PDFs & Notes"] -->|"6. Index-Card Maker"| Store
+```
+
+---
+
+## Every Interface Explained in Plain English
+
+### 1. You ↔ Chat Web Page (`adk web`)
+- **What it is:** The friendly chat window you open in Chrome (`http://127.0.0.1:8085`) — or in your terminal (`uv run adk run rag_agent`).
+- **What goes in:** Your plain-English questions or commands (like *"What is Quantization?"* or *"List my documents"*).
+- **What comes out:** Grounded answers, plus expandable views showing which tool calls the assistant made behind the scenes.
+- **Why it's nice:** Google ADK gives you this entire UI and conversation history for free without building a frontend.
+
+### 2. Your Assistant ↔ AI Brain (Google ADK → OpenRouter / Ollama / Gemini)
+- **What it is:** A single switchable plug in `.env` powered by **LiteLLM**.
+- **How you swap brains with zero code changes:**
+  - `LLM_PROVIDER=openrouter` *(default)* → uses OpenRouter's free router (`openrouter/free`), which automatically picks an available free model that knows how to use tools.
+  - `LLM_PROVIDER=ollama` → talks to a local model on your laptop (100% offline, e.g. `qwen2.5:7b`).
+  - `LLM_PROVIDER=gemini` → uses Google AI Studio's free tier (`gemini-2.5-flash`).
+- **What goes across:** Your question, the assistant's rules (*"search first and cite sources"*), and the list of tools the librarian offers. The AI brain replies either with *"please run this tool"* or with the final answer.
+
+### 3. Your Assistant ↔ The Librarian (MCP `stdio` & optional HTTP)
+- **What it is:** The **walkie-talkie** between Google ADK and the RAG server using **MCP** (Model Context Protocol).
+- **Two ways to connect:**
+  - **Default (`stdio`):** When you start `adk web`, the assistant *automatically* launches `rag_mcp_server.server` silently in the background and talks to it through a private internal pipe. You don't have to start a second terminal or worry about ports.
+  - **Optional (`streamable-http`):** If you want an *external* app (or another agent) to connect over a URL, you can run the MCP server standalone on a free port like `8001` (`http://127.0.0.1:8001/mcp`).
+    - *(Important note: opening `http://127.0.0.1:8001` in Chrome shows `Not Found` because it's a machine-to-machine API address, not a website!)*
+
+### 4. The Librarian's Menu (6 MCP Tools + 1 Status Card)
+Once connected over MCP, the librarian hands the AI a clear menu of actions it's allowed to call:
+
+| Menu Item | What It Does (Plain English) |
+| --- | --- |
+| `search_knowledge_base` | Searches your saved index cards for the best matches to a question (optionally limited to one file). |
+| `ingest_text` | Adds a pasted note or paragraph directly into your filing cabinet. |
+| `ingest_file` | Reads one file (like a PDF or Markdown file) and adds its cards. |
+| `ingest_directory` | Scans a whole folder and adds every supported file inside it. |
+| `list_documents` | Lists every document currently indexed and how many cards it has. |
+| `delete_document` | Removes a document and all of its index cards. |
+| `rag://stats` *(status card)* | Reports totals (how many documents, how many chunks, where the database lives, and which embedding model is used). |
+
+### 5. The Librarian ↔ The Filing Cabinet (`LocalRAGStore` → ChromaDB + ONNX)
+- **What it is:** The internal Python connection that actually saves and searches your documents on your Mac.
+- **How it works without paid APIs:**
+  1. **ONNX (`all-MiniLM-L6-v2`)** runs locally on your laptop to turn text into meaning-numbers.
+  2. **ChromaDB** stores those numbers on disk in `data/chroma_db/` and ranks the closest matches for any question.
+- **Built-in safety:**
+  - Every document gets a stable ID, so updating a file cleanly replaces its old cards (no duplicates or leftover text).
+  - If the database is empty (or no filter matches), it calmly returns "0 results" instead of crashing.
+  - Because `scripts/ingest.py` uses this exact same Python interface, both the CLI loader and the AI assistant share one single source of truth.
+
+### 6. Your Files ↔ Index Cards (`chunker.py` + `scripts/ingest.py`)
+- **What it is:** The doorway that turns raw files on your computer into neat index cards.
+- **Supported file types:** `.pdf`, `.md`, `.markdown`, `.txt`, `.py`, `.json`, `.csv`.
+- **Smart slicing:**
+  - PDFs get page tags (`[Page 1]`, `[Page 2]`, …) so you know where information came from.
+  - Markdown headings stay glued to their paragraphs so you never get a meaningless title-only card.
+  - Neighboring cards overlap slightly (150 characters by default) so sentences near a split don't lose context.
+
+---
+
+## Follow Two Real Examples Step-by-Step
+
+### Example A: Asking *"What is Quantization?"*
+1. **You type** *"What is Quantization?"* in the ADK web chat (`http://127.0.0.1:8085`).
+2. **Your assistant (Google ADK)** sends your question plus the librarian's menu to **OpenRouter's free AI brain**.
+3. **OpenRouter** decides it needs to check your documents first, so it asks the assistant to call **`search_knowledge_base(query="What is Quantization?")`**.
+4. **The assistant** passes that request over the **MCP pipe** to the **librarian (`rag_mcp_server`)**.
+5. **The librarian** uses **local ONNX** to turn your question into meaning-numbers, checks **ChromaDB**, and sends back the top matching passages from `llm_landscape_linkedin_article.pdf` (Section 5: *Quantization, QAT, and Distillation*).
+6. **OpenRouter** reads those passages and writes a grounded answer citing the PDF — and the chat UI displays it to you.
+
+### Example B: Adding a Brand-New PDF
+Dropping a PDF into `sample_docs/` puts a book on the shelf, **but the librarian doesn't create index cards automatically until you ask**. You have two easy ways:
+- **Ask in chat:** *"Ingest `sample_docs/my_file.pdf`"* (goes through the MCP `ingest_file` tool).
+- **Run in terminal:** `uv run python scripts/ingest.py sample_docs/my_file.pdf` (uses `LocalRAGStore` directly).
+
+Both paths run through the exact same `chunker.py` → `store.py` → local ONNX → ChromaDB pipeline.
+
+---
+
+## Want to Go Deeper?
+
+- For a file-by-file tour and glossary, read [CODE_GUIDE_FOR_BEGINNERS.md](CODE_GUIDE_FOR_BEGINNERS.md).
+- For the engineer's reference (exact signatures, JSON payloads, `.env` wiring, and sequence diagrams), read [ARCHITECTURE.md](../ARCHITECTURE.md).
