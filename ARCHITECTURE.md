@@ -131,9 +131,15 @@ flowchart TB
     - `stdout` is strictly reserved for MCP JSON-RPC 2.0 frames.
     - `logging.basicConfig(..., stream=sys.stderr)` sends all server logs to `stderr`.
     - `ANONYMIZED_TELEMETRY=False` and `PYTHONUNBUFFERED=1` prevent stray noise or buffered frames.
-- **Alternate Transport (`streamable-http`):**
-  - Start standalone: `uv run python -m rag_mcp_server.server --transport streamable-http --host 127.0.0.1 --port 8000`
-  - Serves MCP over HTTP at `http://127.0.0.1:8000/mcp` (default path in `MCPServer.run_streamable_http_async`).
+- **Alternate Transport (`streamable-http` with Security Wrapper):**
+  - Start standalone: `uv run python -m rag_mcp_server.server --transport streamable-http --host 0.0.0.0 --port 8001`
+  - Serves MCP over HTTP at `http://<host>:8001/mcp` and an unauthenticated health check at `GET /health` via `build_http_app()` (a pure ASGI wrapper that forwards `lifespan` scopes unchanged so MCP's StreamableHTTP session manager runs properly).
+  - **Authentication:** Checks `Authorization: Bearer <MCP_AUTH_TOKEN>` using constant-time `hmac.compare_digest`. Refuses to bind non-loopback hosts without `MCP_AUTH_TOKEN` unless `--allow-unauthenticated` is explicitly passed.
+  - **DNS Rebinding / Host Protection:** Uses `TransportSecuritySettings` (custom `MCP_ALLOWED_HOSTS` allowlist when set; disables DNS rebinding check on non-loopback binds where Bearer auth protects `/mcp`; keeps default localhost protection on loopback).
+  - **Ingestion Path Guardrail (`_validate_ingest_path()`):** In `streamable-http` mode, defaults `RAG_ALLOWED_INGEST_DIR` to `./sample_docs` and rejects `ingest_file` / `ingest_directory` paths outside that directory with `PermissionError`.
+- **External Clients (`external_client/`):**
+  - `external_client/client.py` — standalone CLI client built on `mcp.client.streamable_http.streamable_http_client` + `create_mcp_http_client(headers=...)` + `ClientSession`.
+  - `external_client/remote_adk_agent/agent.py` — standalone ADK `LlmAgent` (`remote_rag_agent`) connected via `StreamableHTTPConnectionParams(url=..., headers=...)`.
 
 ---
 
@@ -241,6 +247,10 @@ Configuration flows from `.env` through **two** entry points:
 | `RAG_CHUNK_SIZE` | `800` | `server.py`, `scripts/ingest.py` | Yes |
 | `RAG_CHUNK_OVERLAP` | `150` | `server.py`, `scripts/ingest.py` | Yes |
 | `ANONYMIZED_TELEMETRY` | `False` | `store.py`, `server.py`, `scripts/ingest.py` | Yes — forced `"False"` |
+| `MCP_SERVER_URL` | `http://127.0.0.1:8001/mcp` | `external_client/client.py`, `remote_adk_agent/agent.py` | No (client-side only) |
+| `MCP_AUTH_TOKEN` | *(generate random secret)* | `server.py` (HTTP mode), `external_client/` | No (HTTP server & client) |
+| `RAG_ALLOWED_INGEST_DIR` | `./sample_docs` (HTTP mode) | `server.py` (`_validate_ingest_path()`) | No (HTTP mode default) |
+| `MCP_ALLOWED_HOSTS` | *(empty)* | `server.py` (`build_http_app()`) | No (optional HTTP allowlist) |
 
 ---
 

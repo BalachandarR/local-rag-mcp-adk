@@ -40,12 +40,22 @@ flowchart LR
   - `LLM_PROVIDER=gemini` → uses Google AI Studio's free tier (`gemini-2.5-flash`).
 - **What goes across:** Your question, the assistant's rules (*"search first and cite sources"*), and the list of tools the librarian offers. The AI brain replies either with *"please run this tool"* or with the final answer.
 
-### 3. Your Assistant ↔ The Librarian (MCP `stdio` & optional HTTP)
-- **What it is:** The **walkie-talkie** between Google ADK and the RAG server using **MCP** (Model Context Protocol).
+### 3. Your Assistant ↔ The Librarian (MCP `stdio` & External HTTP)
+- **What it is:** The **walkie-talkie** between Google ADK (or any other app) and the RAG server using **MCP** (Model Context Protocol).
 - **Two ways to connect:**
-  - **Default (`stdio`):** When you start `adk web`, the assistant *automatically* launches `rag_mcp_server.server` silently in the background and talks to it through a private internal pipe. You don't have to start a second terminal or worry about ports.
-  - **Optional (`streamable-http`):** If you want an *external* app (or another agent) to connect over a URL, you can run the MCP server standalone on a free port like `8001` (`http://127.0.0.1:8001/mcp`).
-    - *(Important note: opening `http://127.0.0.1:8001` in Chrome shows `Not Found` because it's a machine-to-machine API address, not a website!)*
+  - **Default (`stdio` — local only):** When you start `adk web`, the assistant *automatically* launches `rag_mcp_server.server` silently in the background and talks to it through a private internal pipe. No ports, no tokens, nothing reachable outside your Mac.
+  - **External HTTP (`streamable-http` — LAN or internet):** Run the MCP server standalone (`--transport streamable-http --host 0.0.0.0 --port 8001`) so other apps, other laptops, or a separate agent (`remote_adk_agent`) can connect to `http://<host>:8001/mcp`.
+- **How security works in External HTTP mode (plain English):**
+  - **Password lock (`MCP_AUTH_TOKEN`):** Think of this like a **house key you invent yourself** — no signup or paid account needed. Generate one anytime with:
+    ```bash
+    python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+    ```
+    Paste it into `.env` as `MCP_AUTH_TOKEN=...`. Every client must send that exact key (`Authorization: Bearer <token>`).
+  - **Folder fence (`RAG_ALLOWED_INGEST_DIR`):** Defaults to `./sample_docs` so external clients cannot tell the server to read private files elsewhere on your computer.
+  - **Health check vs. `/mcp` in Chrome:**
+    - Opening **`/health`** (`http://127.0.0.1:8001/health`) works in Chrome and returns `{"status": "ok", "auth_enabled": true}`.
+    - Opening **`/mcp`** in Chrome shows **`401 Unauthorized`** — that's **normal** and proves the lock works, because Chrome doesn't send your Bearer token and `/mcp` is a machine-to-machine API address, not a web page.
+- **Step-by-step guide:** See [external_client/README.md](../external_client/README.md) for copy-paste commands to test locally, over Wi-Fi, or through an HTTPS tunnel.
 
 ### 4. The Librarian's Menu (6 MCP Tools + 1 Status Card)
 Once connected over MCP, the librarian hands the AI a clear menu of actions it's allowed to call:

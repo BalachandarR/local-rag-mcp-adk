@@ -113,22 +113,15 @@ GOOGLE_API_KEY=your_free_ai_studio_key
 GEMINI_MODEL=gemini-2.5-flash
 ```
 
-### Run the MCP server standalone (HTTP mode)
+### Run the MCP server externally (HTTP mode) & client subfolder
 
-To connect external MCP clients (e.g., Claude Desktop, Cursor, or another agent):
+To expose the MCP server over HTTP with Bearer token auth and restricted ingestion paths:
 
 ```bash
-uv run python -m rag_mcp_server.server --transport streamable-http --host 127.0.0.1 --port 8000
+uv run python -m rag_mcp_server.server --transport streamable-http --host 0.0.0.0 --port 8001
 ```
 
-Or point any stdio MCP client at:
-
-```json
-{
-  "command": "uv",
-  "args": ["run", "python", "-m", "rag_mcp_server.server"]
-}
-```
+See [external_client/README.md](external_client/README.md) for the standalone Python HTTP client (`external_client/client.py`), the separate remote ADK agent (`remote_rag_agent`), and LAN / HTTPS tunnel instructions.
 
 ## Running Tests
 
@@ -155,10 +148,15 @@ uv run pytest -v
 ├── rag_agent/
 │   ├── __init__.py       # Exports agent module for ADK discovery
 │   └── agent.py          # Google ADK LlmAgent (OpenRouter default) wired via McpToolset
+├── external_client/
+│   ├── client.py         # Standalone CLI client for external HTTP MCP server
+│   ├── remote_adk_agent/ # Separate ADK agent connecting via Streamable HTTP
+│   └── README.md         # External access, LAN, and tunnel guide
 ├── scripts/
 │   └── ingest.py         # CLI helper to ingest files/directories into local ChromaDB
 ├── sample_docs/          # Example markdown documents for testing & demos
 └── tests/
     ├── test_rag_store.py
-    └── test_mcp_server.py
+    ├── test_mcp_server.py
+    └── test_http_mcp.py
 ```

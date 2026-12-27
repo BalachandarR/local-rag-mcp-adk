@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
 import logging
 import os
 import sys
 from pathlib import Path
 
+import uvicorn
 from dotenv import load_dotenv
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from rag_mcp_server.store import LocalRAGStore
 
@@ -32,6 +37,24 @@ _store: LocalRAGStore | None = None
 def _resolve_project_path(raw: str) -> Path:
     path = Path(raw).expanduser()
     return path if path.is_absolute() else (PROJECT_ROOT / path).resolve()
+
+
+def _validate_ingest_path(raw_path: str) -> Path:
+    """Resolve a path and enforce RAG_ALLOWED_INGEST_DIR when configured."""
+    candidate = Path(raw_path).expanduser()
+    resolved = candidate.resolve() if candidate.is_absolute() else (PROJECT_ROOT / candidate).resolve()
+    allowed_raw = os.getenv("RAG_ALLOWED_INGEST_DIR", "").strip()
+    if allowed_raw:
+        allowed_dir = _resolve_project_path(allowed_raw)
+        if not resolved.is_relative_to(allowed_dir):
+            raise PermissionError(
+                f"Path '{resolved}' is outside allowed ingestion directory '{allowed_dir}'."
+            )
+    return resolved
+
+
+def _is_loopback_host(host: str) -> bool:
+    return host.strip().lower() in {"127.0.0.1", "localhost", "::1"}
 
 
 def get_store() -> LocalRAGStore:
@@ -112,7 +135,8 @@ def ingest_file(file_path: str) -> str:
     Args:
         file_path: Path to the file to ingest.
     """
-    result = get_store().ingest_file(file_path)
+    validated_path = _validate_ingest_path(file_path)
+    result = get_store().ingest_file(validated_path)
     return json.dumps(result, indent=2)
 
 
@@ -124,7 +148,8 @@ def ingest_directory(directory_path: str, glob_pattern: str = "**/*") -> str:
         directory_path: Path to the directory to scan.
         glob_pattern: Glob pattern relative to directory_path (default: "**/*").
     """
-    result = get_store().ingest_directory(directory_path, glob_pattern=glob_pattern)
+    validated_dir = _validate_ingest_path(directory_path)
+    result = get_store().ingest_directory(validated_dir, glob_pattern=glob_pattern)
     return json.dumps(result, indent=2)
 
 
@@ -152,6 +177,75 @@ def rag_stats() -> str:
     return json.dumps(get_store().stats(), indent=2)
 
 
+def build_http_app(
+    host: str = "127.0.0.1",
+    auth_token: str | None = None,
+    allowed_hosts: list[str] | None = None,
+) -> ASGIApp:
+    """Build a pure ASGI Streamable HTTP app with /health and optional Bearer auth."""
+    if allowed_hosts:
+        transport_security: TransportSecuritySettings | None = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=allowed_hosts,
+        )
+    elif not _is_loopback_host(host):
+        # Allow LAN IPs and tunnel hostnames when exposed externally; rely on Bearer auth.
+        transport_security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=False,
+        )
+    else:
+        transport_security = None
+
+    inner_app = mcp.streamable_http_app(
+        streamable_http_path="/mcp",
+        transport_security=transport_security,
+        host=host,
+    )
+    expected_token = (auth_token or "").strip()
+
+    async def _asgi_wrapper(scope: Scope, receive: Receive, send: Send) -> None:
+        # Forward lifespan (and any non-HTTP scope) unchanged so MCP session manager runs.
+        if scope["type"] != "http":
+            await inner_app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        method = scope.get("method", "").upper()
+
+        if method == "GET" and path == "/health":
+            response = JSONResponse(
+                {
+                    "status": "ok",
+                    "server": "local-rag-mcp",
+                    "mcp_endpoint": "/mcp",
+                    "auth_enabled": bool(expected_token),
+                },
+                status_code=200,
+            )
+            await response(scope, receive, send)
+            return
+
+        if expected_token:
+            headers = dict(scope.get("headers") or [])
+            auth_header = headers.get(b"authorization", b"").decode("latin-1")
+            scheme, _, supplied_token = auth_header.partition(" ")
+            valid = scheme.lower() == "bearer" and hmac.compare_digest(
+                supplied_token.strip(), expected_token
+            )
+            if not valid:
+                response = JSONResponse(
+                    {"error": "Unauthorized"},
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+                await response(scope, receive, send)
+                return
+
+        await inner_app(scope, receive, send)
+
+    return _asgi_wrapper
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Run the local zero-cost RAG MCP server."
@@ -173,11 +267,51 @@ def main() -> None:
         default=8000,
         help="Port to bind in streamable-http mode (default: 8000).",
     )
+    parser.add_argument(
+        "--allow-unauthenticated",
+        action="store_true",
+        help="Allow binding streamable-http on a non-loopback host without MCP_AUTH_TOKEN.",
+    )
     args = parser.parse_args()
 
     logger.info("Starting local-rag-mcp server with transport=%s", args.transport)
     if args.transport == "streamable-http":
-        mcp.run(transport="streamable-http", host=args.host, port=args.port)
+        if not os.getenv("RAG_ALLOWED_INGEST_DIR", "").strip():
+            os.environ["RAG_ALLOWED_INGEST_DIR"] = str(PROJECT_ROOT / "sample_docs")
+
+        auth_token = os.getenv("MCP_AUTH_TOKEN", "").strip()
+        if (
+            not _is_loopback_host(args.host)
+            and not auth_token
+            and not args.allow_unauthenticated
+        ):
+            logger.error(
+                "Refusing to bind %s without MCP_AUTH_TOKEN. "
+                "Set MCP_AUTH_TOKEN in .env or pass --allow-unauthenticated.",
+                args.host,
+            )
+            sys.exit(2)
+
+        allowed_hosts_raw = os.getenv("MCP_ALLOWED_HOSTS", "").strip()
+        allowed_hosts = (
+            [h.strip() for h in allowed_hosts_raw.split(",") if h.strip()]
+            if allowed_hosts_raw
+            else None
+        )
+
+        logger.info(
+            "Serving Streamable HTTP MCP at http://%s:%d/mcp (health: /health, auth=%s, allowed_ingest_dir=%s)",
+            args.host,
+            args.port,
+            "enabled" if auth_token else "disabled",
+            os.getenv("RAG_ALLOWED_INGEST_DIR"),
+        )
+        app = build_http_app(
+            host=args.host,
+            auth_token=auth_token or None,
+            allowed_hosts=allowed_hosts,
+        )
+        uvicorn.run(app, host=args.host, port=args.port)
     else:
         mcp.run(transport="stdio")
 
