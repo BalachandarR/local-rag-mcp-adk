@@ -118,6 +118,13 @@ def test_local_rag_store_lifecycle_and_search(tmp_path: Path) -> None:
     doc_ids = {d["doc_id"] for d in docs}
     assert added["doc_id"] in doc_ids
 
+    fetched = store.get_document(added["doc_id"])
+    assert fetched is not None
+    assert fetched["doc_id"] == added["doc_id"]
+    assert fetched["chunk_count"] == 1
+    assert "Short updated summary" in fetched["full_text"]
+    assert store.get_document("nonexistent-doc-id") is None
+
     deleted = store.delete_document(added["doc_id"])
     assert deleted["deleted_chunks"] == 1
     assert store.stats()["document_count"] == expected_files

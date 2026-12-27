@@ -100,6 +100,12 @@ uv run python external_client/client.py tools
 # Check totals (documents, chunks, embedding model)
 uv run python external_client/client.py stats
 
+# List all MCP resources and resource templates
+uv run python external_client/client.py resources
+
+# Read any MCP resource URI (e.g. rag://stats, rag://documents, rag://documents/<doc_id>)
+uv run python external_client/client.py read-resource rag://documents
+
 # List every indexed document
 uv run python external_client/client.py list
 

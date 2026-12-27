@@ -156,8 +156,10 @@ Every tool delegates to the lazy singleton `get_store() -> LocalRAGStore` and re
 | Tool | `list_documents` | `() -> str` | `{"count": int, "documents": [{"doc_id", "title", "source", "chunk_count"}]}` |
 | Tool | `delete_document` | `(doc_id: str) -> str` | `{"doc_id": str, "deleted_chunks": int}` |
 | Resource | `rag://stats` | `mime_type="application/json"` | `{"collection_name": str, "db_path": str, "document_count": int, "chunk_count": int, "embedding_model": "all-MiniLM-L6-v2 (local ONNX)"}` |
+| Resource | `rag://documents` | `mime_type="application/json"` | `{"count": int, "documents": [{"doc_id", "title", "source", "chunk_count"}]}` |
+| Resource Template | `rag://documents/{doc_id}` | `mime_type="application/json"` | `{"doc_id", "title", "source", "chunk_count", "chunks": [...], "full_text": str}` *(or `{"error": ..., "doc_id": ...}`)* |
 
-> **Note:** In `rag_agent/agent.py`, `McpToolset` exposes MCP tools by default (`use_mcp_resources=False`), while MCP clients such as `tests/test_mcp_server.py` or external clients can also read `rag://stats` directly.
+> **Note:** Both `rag_agent` and `remote_adk_agent` set `use_mcp_resources=True` on `McpToolset`, enabling ADK's `load_mcp_resource` tool alongside the 6 MCP tools. A reusable `mcp.json` at the repo root declares both `stdio` and HTTP (`Authorization: Bearer ${MCP_AUTH_TOKEN}`) server entries.
 
 ---
 
@@ -184,6 +186,7 @@ Every tool delegates to the lazy singleton `get_store() -> LocalRAGStore` and re
   - `ingest_directory(directory_path, glob_pattern="**/*")` — skips ignored directories (`.git`, `.venv`, `__pycache__`, `node_modules`, `chroma_db`, `model_cache`), skips unsupported extensions, and collects per-file errors without aborting the batch.
   - `search(query, top_k=5, source_filter=None)` — returns `[]` cleanly on empty query, `top_k <= 0`, empty collection, or empty filter match. Clamps `n_results` to `min(top_k, available)` so ChromaDB never raises an error when fewer chunks exist than `top_k`.
   - `list_documents()` — aggregates unique `doc_id`s from `collection.get(include=["metadatas"])` sorted by `doc_id`.
+  - `get_document(doc_id)` — returns ordered chunks and reconstructed `full_text` for a single `doc_id` (or `None` if not found), backing `rag://documents/{doc_id}`.
   - `delete_document(doc_id)` — deletes all matching chunk IDs and returns `deleted_chunks`.
   - `stats()` — returns collection name, resolved DB path, document count, chunk count, and embedding model name.
 

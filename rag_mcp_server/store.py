@@ -260,6 +260,39 @@ class LocalRAGStore:
 
         return sorted(grouped.values(), key=lambda d: d["doc_id"])
 
+    def get_document(self, doc_id: str) -> dict[str, Any] | None:
+        """Return ordered chunks and reconstructed full text for a single doc_id."""
+        data = self._collection.get(
+            where={"doc_id": doc_id},
+            include=["documents", "metadatas"],
+        )
+        documents = data.get("documents") or []
+        metadatas = data.get("metadatas") or []
+        if not documents:
+            return None
+
+        ordered = sorted(
+            zip(documents, metadatas),
+            key=lambda pair: int((pair[1] or {}).get("chunk_index", 0)),
+        )
+        first_meta = ordered[0][1] or {}
+        chunks = [
+            {
+                "chunk_index": int((meta or {}).get("chunk_index", 0)),
+                "section": (meta or {}).get("section", ""),
+                "text": text,
+            }
+            for text, meta in ordered
+        ]
+        return {
+            "doc_id": doc_id,
+            "title": first_meta.get("title", ""),
+            "source": first_meta.get("source", ""),
+            "chunk_count": len(chunks),
+            "chunks": chunks,
+            "full_text": "\n\n".join(c["text"] for c in chunks),
+        }
+
     def delete_document(self, doc_id: str) -> dict[str, Any]:
         """Delete all chunks belonging to the given doc_id."""
         existing = self._collection.get(where={"doc_id": doc_id}, include=[])

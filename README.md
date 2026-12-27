@@ -29,14 +29,15 @@ flowchart LR
   - `LLM_PROVIDER=openrouter` *(default — free OpenRouter models)*
   - `LLM_PROVIDER=ollama` *(100% offline local LLM)*
   - `LLM_PROVIDER=gemini` *(Google AI Studio Free Tier)*
-- **MCP v2 Server (`rag_mcp_server`)** built with `mcp.server.mcpserver.MCPServer`, exposing 6 tools and 1 resource over `stdio` (or optional `--transport streamable-http`):
+- **MCP v2 Server (`rag_mcp_server`)** built with `mcp.server.mcpserver.MCPServer`, exposing 6 tools and 3 resources over `stdio` (or optional `--transport streamable-http`):
   - `search_knowledge_base(query, top_k=5, source_filter=None)`
   - `ingest_text(title, content, source="manual")`
   - `ingest_file(file_path)`
   - `ingest_directory(directory_path, glob_pattern="**/*")`
   - `list_documents()`
   - `delete_document(doc_id)`
-  - Resource: `rag://stats`
+  - Resources: `rag://stats`, `rag://documents`, and `rag://documents/{doc_id}` (wired into both ADK agents via `use_mcp_resources=True`)
+- **Plug-and-play `mcp.json`** at the repo root for both `stdio` and Bearer-authenticated HTTP MCP clients (`${MCP_AUTH_TOKEN}`, no hardcoded secrets).
 - **Supported document types:** `.md`, `.markdown`, `.txt`, `.py`, `.json`, `.csv`, and `.pdf` (via `pypdf`).
 - **Heading- and paragraph-aware chunking** with configurable size/overlap and idempotent re-ingestion.
 
@@ -136,6 +137,7 @@ uv run pytest -v
 ```text
 .
 ├── pyproject.toml
+├── mcp.json              # Plug-and-play MCP client config (stdio + HTTP template)
 ├── .env.example
 ├── ARCHITECTURE.md       # Detailed technical interface reference & sequence diagrams
 ├── docs/

@@ -53,10 +53,15 @@ async def test_mcp_server_stdio_end_to_end(tmp_path: Path) -> None:
             tool_names = {t.name for t in tools_res.tools}
             assert EXPECTED_TOOLS.issubset(tool_names)
 
-            # 2. Verify rag://stats resource.
+            # 2. Verify static MCP resources and resource templates.
             resources_res = await session.list_resources()
             resource_uris = {str(r.uri) for r in resources_res.resources}
             assert "rag://stats" in resource_uris
+            assert "rag://documents" in resource_uris
+
+            templates_res = await session.list_resource_templates()
+            template_uris = {t.uri_template for t in templates_res.resource_templates}
+            assert "rag://documents/{doc_id}" in template_uris
 
             stats_res = await session.read_resource("rag://stats")
             assert stats_res.contents
@@ -81,11 +86,21 @@ async def test_mcp_server_stdio_end_to_end(tmp_path: Path) -> None:
             assert ingest_payload["chunks_indexed"] >= 1
             doc_id = ingest_payload["doc_id"]
 
-            # 4. List documents.
+            # 4. List documents (via tool and resource) and read doc resource template.
             list_res = await session.call_tool("list_documents", {})
             list_payload = json.loads(_extract_text(list_res))
             assert list_payload["count"] == 1
             assert list_payload["documents"][0]["doc_id"] == doc_id
+
+            docs_resource = await session.read_resource("rag://documents")
+            docs_payload = json.loads(docs_resource.contents[0].text)
+            assert docs_payload["count"] == 1
+            assert docs_payload["documents"][0]["doc_id"] == doc_id
+
+            single_doc_resource = await session.read_resource(f"rag://documents/{doc_id}")
+            single_doc_payload = json.loads(single_doc_resource.contents[0].text)
+            assert single_doc_payload["doc_id"] == doc_id
+            assert "9443" in single_doc_payload["full_text"]
 
             # 5. Search knowledge base.
             search_res = await session.call_tool(

@@ -95,7 +95,8 @@ rag_mcp_toolset = McpToolset(
             cwd=str(PROJECT_ROOT),
         ),
         timeout=30.0,
-    )
+    ),
+    use_mcp_resources=True,
 )
 
 root_agent = LlmAgent(
@@ -115,7 +116,9 @@ root_agent = LlmAgent(
         "if the search returns no relevant results, clearly state that the "
         "knowledge base does not contain that information.\n"
         "- When asked to add, inspect, or remove documents, use `ingest_text`, "
-        "`ingest_file`, `ingest_directory`, `list_documents`, or `delete_document`."
+        "`ingest_file`, `ingest_directory`, `list_documents`, or `delete_document`.\n"
+        "- You can also read MCP resources (`rag://stats`, `rag://documents`, and "
+        "`rag://documents/{doc_id}`) when helpful."
     ),
     tools=[rag_mcp_toolset],
 )

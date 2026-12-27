@@ -103,6 +103,41 @@ async def run_action(args: argparse.Namespace) -> None:
                     stats_res = await session.read_resource("rag://stats")
                     print(stats_res.contents[0].text)
 
+                elif args.command == "resources":
+                    res_list = await session.list_resources()
+                    tmpl_list = await session.list_resource_templates()
+                    print(
+                        json.dumps(
+                            {
+                                "resources": [
+                                    {
+                                        "uri": str(r.uri),
+                                        "name": r.name,
+                                        "description": r.description,
+                                    }
+                                    for r in res_list.resources
+                                ],
+                                "resource_templates": [
+                                    {
+                                        "uri_template": t.uri_template,
+                                        "name": t.name,
+                                        "description": t.description,
+                                    }
+                                    for t in tmpl_list.resource_templates
+                                ],
+                            },
+                            indent=2,
+                        )
+                    )
+
+                elif args.command == "read-resource":
+                    res = await session.read_resource(args.uri)
+                    raw = res.contents[0].text
+                    try:
+                        print(json.dumps(json.loads(raw), indent=2))
+                    except (json.JSONDecodeError, TypeError):
+                        print(raw)
+
                 elif args.command == "list":
                     res = await session.call_tool("list_documents", {})
                     _pretty_print_tool_result("list_documents", res)
@@ -162,6 +197,9 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("demo", help="Run health check, tools, stats, list, and search demo.")
     subparsers.add_parser("tools", help="List available MCP tools.")
     subparsers.add_parser("stats", help="Read rag://stats resource.")
+    subparsers.add_parser("resources", help="List MCP resources and resource templates.")
+    read_res_p = subparsers.add_parser("read-resource", help="Read an MCP resource URI.")
+    read_res_p.add_argument("uri", help="Resource URI (e.g. rag://stats, rag://documents).")
     subparsers.add_parser("list", help="List indexed documents.")
 
     search_p = subparsers.add_parser("search", help="Search the remote RAG knowledge base.")

@@ -177,6 +177,25 @@ def rag_stats() -> str:
     return json.dumps(get_store().stats(), indent=2)
 
 
+@mcp.resource("rag://documents", mime_type="application/json")
+def rag_documents() -> str:
+    """Return JSON list of all documents currently indexed in the knowledge base."""
+    docs = get_store().list_documents()
+    return json.dumps({"count": len(docs), "documents": docs}, indent=2)
+
+
+@mcp.resource("rag://documents/{doc_id}", mime_type="application/json")
+def rag_document_by_id(doc_id: str) -> str:
+    """Return ordered chunks and full text for a specific indexed document."""
+    doc = get_store().get_document(doc_id)
+    if doc is None:
+        return json.dumps(
+            {"error": f"Document '{doc_id}' not found", "doc_id": doc_id},
+            indent=2,
+        )
+    return json.dumps(doc, indent=2)
+
+
 def build_http_app(
     host: str = "127.0.0.1",
     auth_token: str | None = None,

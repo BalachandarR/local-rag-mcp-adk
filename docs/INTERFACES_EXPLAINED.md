@@ -57,8 +57,8 @@ flowchart LR
     - Opening **`/mcp`** in Chrome shows **`401 Unauthorized`** — that's **normal** and proves the lock works, because Chrome doesn't send your Bearer token and `/mcp` is a machine-to-machine API address, not a web page.
 - **Step-by-step guide:** See [external_client/README.md](../external_client/README.md) for copy-paste commands to test locally, over Wi-Fi, or through an HTTPS tunnel.
 
-### 4. The Librarian's Menu (6 MCP Tools + 1 Status Card)
-Once connected over MCP, the librarian hands the AI a clear menu of actions it's allowed to call:
+### 4. The Librarian's Menu (6 MCP Tools + 3 Read-Only Resources)
+Once connected over MCP, the librarian hands the AI a clear menu of actions and read-only resources (enabled in both ADK agents via `use_mcp_resources=True`, and declared in [`mcp.json`](../mcp.json) for other apps):
 
 | Menu Item | What It Does (Plain English) |
 | --- | --- |
@@ -68,7 +68,9 @@ Once connected over MCP, the librarian hands the AI a clear menu of actions it's
 | `ingest_directory` | Scans a whole folder and adds every supported file inside it. |
 | `list_documents` | Lists every document currently indexed and how many cards it has. |
 | `delete_document` | Removes a document and all of its index cards. |
-| `rag://stats` *(status card)* | Reports totals (how many documents, how many chunks, where the database lives, and which embedding model is used). |
+| `rag://stats` *(resource)* | Reports totals (how many documents, how many chunks, where the database lives, and which embedding model is used). |
+| `rag://documents` *(resource)* | Read-only catalog of every indexed document. |
+| `rag://documents/{doc_id}` *(resource template)* | Read-only full text and ordered chunks of any single document by its ID. |
 
 ### 5. The Librarian ↔ The Filing Cabinet (`LocalRAGStore` → ChromaDB + ONNX)
 - **What it is:** The internal Python connection that actually saves and searches your documents on your Mac.

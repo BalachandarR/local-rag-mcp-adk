@@ -25,7 +25,8 @@ remote_mcp_toolset = McpToolset(
         url=MCP_SERVER_URL,
         headers=_headers,
         timeout=30.0,
-    )
+    ),
+    use_mcp_resources=True,
 )
 
 root_agent = LlmAgent(
@@ -42,7 +43,9 @@ root_agent = LlmAgent(
         "- Cite the exact `source` (and `doc_id` or `section` when available).\n"
         "- Never fabricate facts absent from retrieved context.\n"
         "- When asked to add, inspect, or remove documents, use `ingest_text`, "
-        "`ingest_file`, `ingest_directory`, `list_documents`, or `delete_document`."
+        "`ingest_file`, `ingest_directory`, `list_documents`, or `delete_document`.\n"
+        "- You can also read MCP resources (`rag://stats`, `rag://documents`, and "
+        "`rag://documents/{doc_id}`) when helpful."
     ),
     tools=[remote_mcp_toolset],
 )

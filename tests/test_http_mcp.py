@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -82,3 +83,20 @@ def test_remote_adk_agent_uses_streamable_http() -> None:
     toolset = root_agent.tools[0]
     assert isinstance(toolset._connection_params, StreamableHTTPConnectionParams)
     assert toolset._connection_params.url.endswith("/mcp")
+    assert toolset._use_mcp_resources is True
+
+
+def test_local_adk_agent_enables_mcp_resources() -> None:
+    from rag_agent.agent import root_agent
+
+    assert root_agent.name == "local_rag_agent"
+    assert len(root_agent.tools) == 1
+    assert root_agent.tools[0]._use_mcp_resources is True
+
+
+def test_mcp_json_config_valid_and_no_hardcoded_secret() -> None:
+    cfg = json.loads((PROJECT_ROOT / "mcp.json").read_text(encoding="utf-8"))
+    servers = cfg["mcpServers"]
+    assert "local-rag-mcp-stdio" in servers
+    assert "local-rag-mcp-http" in servers
+    assert servers["local-rag-mcp-http"]["headers"]["Authorization"] == "Bearer ${MCP_AUTH_TOKEN}"

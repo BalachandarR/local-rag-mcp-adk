@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "local-rag-mcp-stdio": {
+      "command": "uv",
+      "args": ["run", "python", "-m", "rag_mcp_server.server"],
+      "env": {
+        "ANONYMIZED_TELEMETRY": "False"
+      }
+    },
+    "local-rag-mcp-http": {
+      "url": "http://127.0.0.1:8001/mcp",
+      "headers": {
+        "Authorization": "Bearer ${MCP_AUTH_TOKEN}"
+      }
+    }
+  }
+}
